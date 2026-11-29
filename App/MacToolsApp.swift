@@ -19,6 +19,13 @@ struct MacToolsApp {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let monitor = SystemMonitor()
 
+    static func setMonitorControl(_ control: MonitorControl, enabled: Bool) async throws {
+        guard let delegate = NSApplication.shared.delegate as? AppDelegate else {
+            throw CocoaError(.featureUnsupported)
+        }
+        await delegate.monitor.setControl(control, enabled: enabled)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         monitor.start()
     }

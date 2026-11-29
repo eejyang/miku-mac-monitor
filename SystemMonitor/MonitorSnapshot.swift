@@ -1,5 +1,11 @@
 import Foundation
 
+struct MonitorControlState: Codable, Equatable {
+    let naturalScrolling: Bool?
+    let frpcRunning: Bool?
+    let error: String?
+}
+
 struct MonitorSnapshot: Codable, Equatable {
     let date: Date
     let cpu: Double?
@@ -8,14 +14,16 @@ struct MonitorSnapshot: Codable, Equatable {
     let disk: Double?
     let download: Double?
     let upload: Double?
+    let controls: MonitorControlState?
 
     static var placeholder: MonitorSnapshot {
         MonitorSnapshot(date: Date(), cpu: 0.12, cpuTemperature: 47, memory: 0.63, disk: 0.71,
-                        download: 32_600_000, upload: 4_210_000)
+                        download: 32_600_000, upload: 4_210_000,
+                        controls: MonitorControlState(naturalScrolling: true, frpcRunning: false, error: nil))
     }
 
     static let unavailable = MonitorSnapshot(date: .distantPast, cpu: nil, cpuTemperature: nil, memory: nil,
-                                              disk: nil, download: nil, upload: nil)
+                                              disk: nil, download: nil, upload: nil, controls: nil)
 
     static func formattedRate(_ bytesPerSecond: Double?) -> String {
         guard let bytesPerSecond, bytesPerSecond.isFinite else { return "--" }
