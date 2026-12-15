@@ -1,10 +1,12 @@
 import SwiftUI
+import FinderSync
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     let drive: DriveController
     let monitor: SystemMonitor
 
-    private enum Pane: String { case drive, widget }
+    private enum Pane: String { case drive, widget, finder }
     @AppStorage("settingsPane") private var pane = Pane.drive
 
     var body: some View {
@@ -12,11 +14,12 @@ struct SettingsView: View {
             Picker("设置", selection: $pane) {
                 Text("WebDAV 网盘").tag(Pane.drive)
                 Text("监控小组件").tag(Pane.widget)
+                Text("右键菜单").tag(Pane.finder)
             }
             .labelsHidden()
             .pickerStyle(.segmented)
             .controlSize(.large)
-            .frame(width: 290)
+            .frame(width: 408)
             .padding(.top, 18)
 
             // Keep the drive draft alive when switching panes.
@@ -29,11 +32,108 @@ struct SettingsView: View {
                     .opacity(pane == .widget ? 1 : 0)
                     .disabled(pane != .widget)
                     .accessibilityHidden(pane != .widget)
+                if pane == .finder { FinderSettingsView() }
             }
         }
         .frame(width: 530)
         .fixedSize(horizontal: false, vertical: true)
     }
+}
+
+private struct FinderSettingsView: View {
+    @State private var preferences = FinderMenuPreferences.read()
+    @State private var enabled = FIFinderSyncController.isExtensionEnabled
+    @State private var icons: [String: NSImage] = [:]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 7) {
+                Circle().fill(enabled ? Color.green : .orange).frame(width: 7, height: 7)
+                Text(enabled ? "访达扩展已启用" : "请启用 Miku Tools Finder 扩展")
+                Spacer()
+                Button("管理扩展…") { FIFinderSyncController.showExtensionManagementInterface() }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("打开方式").font(.headline)
+                    Spacer()
+                    Button("恢复默认") { preferences = FinderMenuPreferences() }
+                        .disabled(preferences.hidden.isEmpty)
+                }
+                settingsGroup {
+                    ForEach(FinderOpener.allCases, id: \.self) { opener in
+                        if opener != FinderOpener.allCases.first { Divider() }
+                        row(opener.title, key: opener.rawValue, detail: icons[opener.rawValue] == nil ? "未安装" : "")
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("新建文件").font(.headline)
+                settingsGroup {
+                    ForEach(NewFileType.allCases, id: \.self) { type in
+                        if type != NewFileType.allCases.first { Divider() }
+                        row(type.name, key: type.rawValue, detail: "." + type.rawValue)
+                    }
+                }
+            }
+            Text("右键单个文件夹或窗口空白处，在其中新建文件。右键单个文件时，在同一目录新建。重名时自动添加序号。")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(24)
+        .frame(width: 530)
+        .onAppear(perform: refresh)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
+        .onChange(of: preferences) { _, updated in updated.save() }
+    }
+
+    private func refresh() {
+        enabled = FIFinderSyncController.isExtensionEnabled
+        let workspace = NSWorkspace.shared
+        var images: [String: NSImage] = [:]
+        for opener in FinderOpener.allCases {
+            if let url = workspace.urlForApplication(withBundleIdentifier: opener.bundleID) {
+                images[opener.rawValue] = workspace.icon(forFile: url.path)
+            }
+        }
+        for type in NewFileType.allCases {
+            images[type.rawValue] = workspace.icon(for: UTType(filenameExtension: type.rawValue) ?? .data)
+        }
+        icons = images
+    }
+
+    private func row(_ title: String, key: String, detail: String) -> some View {
+        HStack(spacing: 10) {
+            if let image = icons[key] {
+                Image(nsImage: image).resizable().scaledToFit().frame(width: 22, height: 22)
+            } else {
+                Image(systemName: "app.dashed").frame(width: 22)
+            }
+            Text(title)
+            Spacer()
+            Text(detail).font(.callout).foregroundStyle(.secondary)
+            Toggle(title, isOn: Binding(
+                get: { !preferences.hidden.contains(key) },
+                set: { visible in
+                    if visible { preferences.hidden.remove(key) }
+                    else { preferences.hidden.insert(key) }
+                }
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.small)
+        }
+        .frame(height: 36)
+    }
+}
+
+private func settingsGroup<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 0, content: content)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 3)
+        .background(.background, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
 }
 
 private struct WidgetSettingsView: View {
@@ -58,7 +158,7 @@ private struct WidgetSettingsView: View {
                     Button("恢复默认") { preferences = WidgetPreferences() }
                         .disabled(preferences == WidgetPreferences())
                 }
-                group {
+                settingsGroup {
                     ForEach(preferences.order) { metric in
                         if metric != preferences.order.first { Divider() }
                         metricRow(metric)
@@ -66,7 +166,7 @@ private struct WidgetSettingsView: View {
                 }
             }
 
-            group {
+            settingsGroup {
                 HStack {
                     Text("显示 CPU 温度")
                     Text("仅限支持的机型").foregroundStyle(.secondary).font(.callout)
@@ -138,13 +238,6 @@ private struct WidgetSettingsView: View {
         .frame(height: 32)
     }
 
-    private func group<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 0, content: content)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 3)
-            .background(.background, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
-    }
 }
 
 private extension MonitorMetric {

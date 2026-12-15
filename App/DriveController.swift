@@ -56,14 +56,14 @@ final class DriveController: ObservableObject {
         }
         do {
             state = try WebDAVMount.state(for: settings)
-            if state == .mounted { retry = settings.reconnect }
+            if state.isMounted { retry = settings.reconnect }
         } catch {
             state = .occupied
             self.error = error.localizedDescription
         }
     }
 
-    func save(_ draft: DriveSettings, username: String, password: String) {
+    func save(_ draft: DriveSettings, username: String, password: String, allowRemount: Bool) {
         guard operation == nil else { return }
         let config: DriveSettings
         do { config = try draft.validated() } catch {
@@ -72,9 +72,14 @@ final class DriveController: ObservableObject {
         }
         refresh()
         let reuse = username.isEmpty && password.isEmpty && settings?.address == config.address
-        if state == .mounted && (settings?.address != config.address || settings?.folder != config.folder ||
+        if state.isMounted && (settings?.address != config.address || settings?.folder != config.folder ||
                                 settings?.volumeName != config.volumeName || !reuse) {
             error = "请先推出当前网盘，再修改连接或挂载信息。"
+            return
+        }
+        let remount = state.needsRemount(for: config.access)
+        guard !remount || allowRemount else {
+            error = "挂载状态已变化。请确认权限后重新挂载。"
             return
         }
         error = nil
@@ -83,12 +88,24 @@ final class DriveController: ObservableObject {
             defer { operation = nil }
             do {
                 let data = try JSONEncoder().encode(config)
+                var preparedLogin: DriveLogin?
+                if remount {
+                    // Check that we can reconnect before attempting a normal (never forced)
+                    // eject. A busy volume keeps both its current mount and saved policy.
+                    operation = "正在重新挂载"
+                    preparedLogin = try await Task.detached {
+                        let login = try DriveKeychain.read(for: config, interactive: true)
+                        try WebDAVMount.eject(config)
+                        return login
+                    }.value
+                }
                 if !reuse {
                     let login = DriveLogin(address: config.address, username: username, password: password)
                     try login.check(for: config)
                     operation = "正在验证连接"
                     try await WebDAV.verify(config, login: login)
                     try await Task.detached { try DriveKeychain.save(login) }.value
+                    preparedLogin = login
                 }
                 UserDefaults.standard.set(data, forKey: defaultsKey)
                 settings = config
@@ -96,9 +113,12 @@ final class DriveController: ObservableObject {
                 refresh()
                 updateTimer()
                 if state == .offline {
-                    await performMount(config, interactive: true)
+                    await performMount(config, interactive: true, login: preparedLogin)
                 }
-            } catch { self.error = error.localizedDescription }
+            } catch {
+                refresh()
+                self.error = error.localizedDescription
+            }
         }
     }
 
@@ -111,20 +131,20 @@ final class DriveController: ObservableObject {
         }
     }
 
-    private func performMount(_ config: DriveSettings, interactive: Bool) async {
+    private func performMount(_ config: DriveSettings, interactive: Bool, login: DriveLogin? = nil) async {
         operation = "正在挂载"
         retry = config.reconnect
         error = nil
         do {
             try await Task.detached(priority: .utility) {
-                try WebDAVMount.mount(config, interactive: interactive)
+                try WebDAVMount.mount(config, interactive: interactive, login: login)
             }.value
         } catch { self.error = error.localizedDescription }
         refresh()
     }
 
     func eject() {
-        guard operation == nil, let settings, state == .mounted else { return }
+        guard operation == nil, let settings, state.isMounted else { return }
         operation = "正在推出"
         error = nil
         retry = false
@@ -140,7 +160,7 @@ final class DriveController: ObservableObject {
     func forget() {
         guard operation == nil else { return }
         refresh()
-        guard state != .mounted else { error = "请先推出网盘。"; return }
+        guard !state.isMounted else { error = "请先推出网盘。"; return }
         operation = "正在移除设置"
         error = nil
         Task {

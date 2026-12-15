@@ -8,6 +8,12 @@ struct DriveError: LocalizedError {
     var errorDescription: String? { message }
 }
 
+enum DriveAccess: String, Codable, Sendable {
+    case readOnly, readWrite
+
+    var title: String { self == .readOnly ? "只读" : "读写" }
+}
+
 // Only these non-secret preferences are written to the main app's defaults.
 struct DriveSettings: Codable, Equatable, Sendable {
     var address = ""
@@ -15,6 +21,7 @@ struct DriveSettings: Codable, Equatable, Sendable {
     var volumeName = "cloud"
     var mountAtLaunch = true
     var reconnect = true
+    var access = DriveAccess.readOnly
 
     var desktop: URL {
         FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0]
@@ -48,6 +55,20 @@ struct DriveSettings: Codable, Equatable, Sendable {
             }
         }
         return result
+    }
+}
+
+extension DriveSettings {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        address = try values.decode(String.self, forKey: .address)
+        folder = try values.decode(String.self, forKey: .folder)
+        volumeName = try values.decode(String.self, forKey: .volumeName)
+        mountAtLaunch = try values.decode(Bool.self, forKey: .mountAtLaunch)
+        reconnect = try values.decode(Bool.self, forKey: .reconnect)
+        // Before 1.15 the app always requested a writable mount. Preserve that
+        // behavior only for legacy records. New connections start read-only.
+        access = values.contains(.access) ? try values.decode(DriveAccess.self, forKey: .access) : .readWrite
     }
 }
 

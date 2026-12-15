@@ -94,27 +94,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 monitor.requestWidgetRefresh()
                 continue
             }
+            if components.host == "new-file" {
+                if let inbox = NewFileRequest.inbox, let request = NewFileRequest.consume(url, in: inbox) {
+                    createFile(request)
+                }
+                continue
+            }
+            guard let host = components.host, let opener = FinderOpener(rawValue: host) else { continue }
             let paths = (components.queryItems ?? []).filter { $0.name == "path" }
-                .compactMap(\.value).filter { $0.hasPrefix("/") }
+                .compactMap(\.value).filter { $0.hasPrefix("/") && !$0.contains("\0") }
             guard !paths.isEmpty else { continue }
-            if components.host == "open-vscode" {
-                openInVSCode(paths: paths)
-            } else if components.host == "open-iterm" {
+            switch opener {
+            case .vscode, .cursor:
+                openInEditor(opener, paths: paths)
+            case .iterm:
                 for path in paths { ITermLauncher.open(path: path) }
             }
         }
     }
 
-    private func openInVSCode(paths: [String]) {
-        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.VSCode") else {
-            showError("没有找到 vscode，请先安装。")
+    private func createFile(_ request: NewFileRequest) {
+        // File operations can block on network volumes.
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let url = try NewFileCreator.create(request)
+                DispatchQueue.main.async { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            } catch {
+                DispatchQueue.main.async {
+                    self.showError("无法新建\(request.type.name)：\(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    private func openInEditor(_ editor: FinderOpener, paths: [String]) {
+        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: editor.bundleID) else {
+            showError("没有找到 \(editor.name)，请先安装。")
             return
         }
         let urls = paths.map { URL(fileURLWithPath: $0) }
         // Open the whole selection in one request, without the `code` CLI.
         NSWorkspace.shared.open(urls, withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration()) { _, error in
             if let error {
-                DispatchQueue.main.async { self.showError("无法使用 vscode 打开：\(error.localizedDescription)") }
+                DispatchQueue.main.async { self.showError("无法使用 \(editor.name) 打开：\(error.localizedDescription)") }
             }
         }
     }

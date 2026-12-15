@@ -1,5 +1,4 @@
 import Foundation
-import Security
 
 struct MonitorSnapshot: Codable, Equatable {
     let date: Date
@@ -33,23 +32,10 @@ struct MonitorSnapshot: Codable, Equatable {
 }
 
 enum SharedMonitorStore {
-    private static let fallbackAppGroupIdentifier = "25X5LNW6BS.local.mikutools.monitor"
-    static let appGroupIdentifier: String = {
-        if let task = SecTaskCreateFromSelf(nil),
-           let groups = SecTaskCopyValueForEntitlement(
-               task,
-               "com.apple.security.application-groups" as CFString,
-               nil
-           ) as? [String],
-           let first = groups.first(where: { !$0.isEmpty }) {
-            return first
-        }
-        return fallbackAppGroupIdentifier
-    }()
     static let widgetKind = "MacToolsSystemMonitor"
     private static let snapshotKey = "latestMonitorSnapshot"
     private static let preferencesKey = "widgetPreferences"
-    private static let defaults = UserDefaults(suiteName: appGroupIdentifier)
+    private static let defaults = AppGroup.defaults
 
     static func readPreferences() -> WidgetPreferences {
         WidgetPreferences.decode(defaults?.data(forKey: preferencesKey))

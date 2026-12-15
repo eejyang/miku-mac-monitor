@@ -1,30 +1,36 @@
 import AppKit
 import FinderSync
+import UniformTypeIdentifiers
 
 final class FinderSync: FIFinderSync {
     private var lastMenuKind = FIMenuKind.contextualMenuForItems
     private var menuURLs: [URL] = []
-    private var applicationIcons: [String: NSImage] = [:]
+    private var icons: [String: NSImage] = [:]
     private var iconsLoaded = false
 
     override init() {
         super.init()
         FIFinderSyncController.default().directoryURLs = [URL(fileURLWithPath: "/", isDirectory: true)]
-        preloadApplicationIcons()
+        preloadIcons()
     }
 
-    private func preloadApplicationIcons() {
+    private func preloadIcons() {
         // Finder waits for menu(for:) to return. Launch Services and Icon
         // Services must run outside that callback, including lazy image drawing.
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let workspace = NSWorkspace.shared
             var icons: [String: NSImage] = [:]
-            for bundleID in ["com.microsoft.VSCode", "com.googlecode.iterm2"] {
-                guard let appURL = workspace.urlForApplication(withBundleIdentifier: bundleID) else { continue }
-                icons[bundleID] = Self.menuIcon(Self.applicationIcon(at: appURL))
+            for opener in FinderOpener.allCases {
+                guard let appURL = workspace.urlForApplication(withBundleIdentifier: opener.bundleID) else { continue }
+                icons[opener.rawValue] = Self.menuIcon(Self.applicationIcon(at: appURL))
             }
+            for type in NewFileType.allCases {
+                let contentType = UTType(filenameExtension: type.rawValue) ?? .data
+                icons[type.rawValue] = Self.menuIcon(workspace.icon(for: contentType))
+            }
+            icons["new-file"] = Self.menuIcon(workspace.icon(for: .folder))
             DispatchQueue.main.async { [weak self] in
-                self?.applicationIcons = icons
+                self?.icons = icons
                 self?.iconsLoaded = true
             }
         }
@@ -81,24 +87,47 @@ final class FinderSync: FIFinderSync {
         } else {
             return nil
         }
-        menuURLs = urls
-
+        menuURLs = urls.filter(\.isFileURL)
+        guard !menuURLs.isEmpty else { return nil }
+        let preferences = FinderMenuPreferences.read()
         let menu = NSMenu()
         menu.autoenablesItems = false
-        menu.addItem(makeItem("在 vscode 中打开", bundleID: "com.microsoft.VSCode",
-                              action: #selector(openInVSCode(_:))))
-        menu.addItem(makeItem("在 iTerm2 中打开", bundleID: "com.googlecode.iterm2",
-                              action: #selector(openInITerm(_:))))
-        return menu
+        for opener in preferences.openers {
+            let action: Selector
+            switch opener {
+            case .vscode: action = #selector(openInVSCode(_:))
+            case .cursor: action = #selector(openInCursor(_:))
+            case .iterm: action = #selector(openInITerm(_:))
+            }
+            let item = makeItem(opener.title, key: opener.rawValue, action: action)
+            item.isEnabled = !iconsLoaded || item.image != nil
+            menu.addItem(item)
+        }
+        if menuURLs.count == 1, !preferences.fileTypes.isEmpty {
+            let parent = NSMenuItem(title: "新建文件", action: nil, keyEquivalent: "")
+            parent.image = icons["new-file"]
+            let submenu = NSMenu(title: parent.title)
+            submenu.autoenablesItems = false
+            for type in preferences.fileTypes {
+                let action: Selector
+                switch type {
+                case .docx: action = #selector(newWord(_:))
+                case .xlsx: action = #selector(newExcel(_:))
+                case .pptx: action = #selector(newPresentation(_:))
+                case .pdf: action = #selector(newPDF(_:))
+                }
+                submenu.addItem(makeItem(type.menuTitle, key: type.rawValue, action: action))
+            }
+            parent.submenu = submenu
+            menu.addItem(parent)
+        }
+        return menu.items.isEmpty ? nil : menu
     }
 
-    private func makeItem(_ title: String, bundleID: String, action: Selector) -> NSMenuItem {
+    private func makeItem(_ title: String, key: String, action: Selector) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
         item.target = self
-        item.image = applicationIcons[bundleID]
-        // While the initial background load is pending, keep the actions usable.
-        // The containing app handles a missing application when opening it.
-        item.isEnabled = !iconsLoaded || item.image != nil
+        item.image = icons[key]
         return item
     }
 
@@ -114,31 +143,44 @@ final class FinderSync: FIFinderSync {
         return menuURLs
     }
 
-    @objc private func openInVSCode(_ sender: NSMenuItem) {
-        sendToApp(action: "open-vscode", urls: actionURLs())
+    // Separate selectors survive Finder's cross-process menu copy.
+    @objc private func openInVSCode(_ sender: NSMenuItem) { open(.vscode) }
+    @objc private func openInCursor(_ sender: NSMenuItem) { open(.cursor) }
+    @objc private func openInITerm(_ sender: NSMenuItem) { open(.iterm) }
+    @objc private func newWord(_ sender: NSMenuItem) { create(.docx) }
+    @objc private func newExcel(_ sender: NSMenuItem) { create(.xlsx) }
+    @objc private func newPresentation(_ sender: NSMenuItem) { create(.pptx) }
+    @objc private func newPDF(_ sender: NSMenuItem) { create(.pdf) }
+
+    private func open(_ opener: FinderOpener) {
+        guard let request = opener.request(for: actionURLs()) else { return }
+        sendToApp(request)
     }
 
-    @objc private func openInITerm(_ sender: NSMenuItem) {
-        sendToApp(action: "open-iterm", urls: actionURLs())
+    private func create(_ type: NewFileType) {
+        guard menuURLs.count == 1, let target = menuURLs.first else { return }
+        do {
+            guard let inbox = NewFileRequest.inbox else { throw CocoaError(.fileWriteNoPermission) }
+            let request = try NewFileRequest(type: type, target: target).enqueue(in: inbox)
+            sendToApp(request)
+        } catch {
+            showError("无法向 Miku Tools 请求新建文件", error: error)
+        }
     }
 
-    private func sendToApp(action: String, urls: [URL]) {
-        // Finder doesn't grant its extension access to all selected files.
-        // Pass paths as URL data; the unsandboxed containing app opens them.
-        let paths = urls.filter(\.isFileURL).map(\.path)
-        guard !paths.isEmpty else { return }
-        var components = URLComponents()
-        components.scheme = "mac-tools"
-        components.host = action
-        components.queryItems = paths.map { URLQueryItem(name: "path", value: $0) }
-        guard let request = components.url else { return }
+    private func sendToApp(_ request: URL) {
         // Target the containing app explicitly so the URL handler works even
         // when this build has not yet been registered with Launch Services.
         let appURL = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
         NSWorkspace.shared.open([request], withApplicationAt: appURL, configuration: configuration) { _, error in
-            if let error { self.showError("无法将打开请求交给 Miku Tools", error: error) }
+            if let error {
+                if request.host == "new-file", let inbox = NewFileRequest.inbox {
+                    _ = NewFileRequest.consume(request, in: inbox)
+                }
+                self.showError("无法将请求交给 Miku Tools", error: error)
+            }
         }
     }
 

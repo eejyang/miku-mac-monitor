@@ -1,6 +1,7 @@
 // Standalone checks. No server, user credentials or admin privileges required.
 // swiftc -parse-as-library App/WebDAV*.swift Tests/WebDAVChecks.swift -o /tmp/miku-dav-checks
 import Foundation
+import Darwin
 
 @main
 enum WebDAVChecks {
@@ -21,6 +22,34 @@ enum WebDAVChecks {
         precondition(renamed.mountPoint.path == desktop.appendingPathComponent("资料", isDirectory: true).path)
         precondition(WebDAVMount.matches("https://example.org/dav", settings: config))
         precondition(!WebDAVMount.matches("https://example.org/dav2", settings: config))
+
+        precondition(config.access == .readOnly)
+        let legacy = Data(#"{"address":"https://example.org/dav/","folder":"资料","volumeName":"云盘","mountAtLaunch":false,"reconnect":true}"#.utf8)
+        let migrated = try JSONDecoder().decode(DriveSettings.self, from: legacy)
+        precondition(migrated.access == .readWrite && !migrated.mountAtLaunch && migrated.reconnect)
+        precondition(migrated.folder == "资料" && migrated.volumeName == "云盘")
+        let invalid = String(decoding: legacy, as: UTF8.self).dropLast() + #","access":"unknown"}"#
+        rejects { try JSONDecoder().decode(DriveSettings.self, from: Data(invalid.utf8)) }
+        for access in [DriveAccess.readOnly, .readWrite] {
+            var policy = config
+            policy.access = access
+            let savedPolicy = try JSONEncoder().encode(policy)
+            let restored = try JSONDecoder().decode(DriveSettings.self, from: savedPolicy).validated()
+            precondition(restored == policy)
+            let args = WebDAVMount.arguments(for: restored)
+            let options = args[args.firstIndex(of: "-o")! + 1]
+            precondition(options == (access == .readOnly ? "rdonly,nodev,noexec,nosuid" : "rw,nodev,noexec,nosuid"))
+            precondition(args.suffix(2) == [config.address, config.mountPoint.path])
+            let mounted = DriveState.mounted(access)
+            precondition(mounted.isMounted && !mounted.needsRemount(for: access))
+            precondition(mounted.needsRemount(for: access == .readOnly ? .readWrite : .readOnly))
+            for state in [DriveState.offline, .occupied, .elsewhere] {
+                precondition(!state.isMounted && !state.needsRemount(for: access))
+            }
+        }
+        let baseFlags = UInt32(MNT_NODEV | MNT_NOEXEC | MNT_NOSUID)
+        precondition(WebDAVMount.access(flags: baseFlags) == .readWrite)
+        precondition(WebDAVMount.access(flags: baseFlags | UInt32(MNT_RDONLY)) == .readOnly)
 
         for address in ["http://example.org/", "https://user@example.org/", "https:///dav/",
                         "https://example.org/?q", "https://example.org/#fragment", "https://example.org:0/",

@@ -2,10 +2,24 @@ import Foundation
 import Darwin
 
 enum DriveState: Equatable {
-    case offline, mounted, elsewhere, occupied
+    case offline, mounted(DriveAccess), elsewhere, occupied
+
+    var isMounted: Bool {
+        if case .mounted = self { return true }
+        return false
+    }
+
+    func needsRemount(for requested: DriveAccess) -> Bool {
+        guard case .mounted(let current) = self else { return false }
+        return current != requested
+    }
 }
 
 enum WebDAVMount {
+    static func access(flags: UInt32) -> DriveAccess {
+        flags & UInt32(MNT_RDONLY) == 0 ? .readWrite : .readOnly
+    }
+
     // A network volume can hang on stat() when offline. Inspect the cached mount table instead.
     static func state(for settings: DriveSettings) throws -> DriveState {
         let n = getfsstat(nil, 0, MNT_NOWAIT)
@@ -21,7 +35,7 @@ enum WebDAVMount {
             let isWebDAV = string(entry.f_fstypename) == "webdav"
             let same = isWebDAV && matches(string(entry.f_mntfromname), settings: settings)
             if path == target {
-                return same && entry.f_owner == getuid() ? .mounted : .occupied
+                return same && entry.f_owner == getuid() ? .mounted(access(flags: entry.f_flags)) : .occupied
             }
             if same { result = .elsewhere }
         }
@@ -51,22 +65,35 @@ enum WebDAVMount {
         }
     }
 
-    static func mount(_ settings: DriveSettings, interactive: Bool) throws {
+    static func arguments(for config: DriveSettings) -> [String] {
+        let access = config.access == .readOnly ? "rdonly" : "rw"
+        return ["/sbin/mount_webdav", "-s", "-S", "-a", "7", "-v", config.volumeName,
+                "-o", "\(access),nodev,noexec,nosuid", config.address, config.mountPoint.path]
+    }
+
+    static func mount(_ settings: DriveSettings, interactive: Bool, login: DriveLogin? = nil) throws {
         let config = try settings.validated()
         guard try state(for: config) == .offline else { return }
-        let login = try DriveKeychain.read(for: config, interactive: interactive)
+        let login = try login ?? DriveKeychain.read(for: config, interactive: interactive)
+        try login.check(for: config)
         try prepareFolder(config.mountPoint)
         let file = try authenticationFile(login)
         defer { fclose(file) }
-        let args = ["/sbin/mount_webdav", "-s", "-S", "-a", "7", "-v", config.volumeName,
-                    "-o", "nodev,noexec,nosuid", config.address, config.mountPoint.path]
-        try run(args, input: fileno(file))
-        guard try state(for: config) == .mounted else { throw DriveError("未能确认网盘已经挂载。") }
+        try run(arguments(for: config), input: fileno(file))
+        guard case .mounted(let actual) = try state(for: config) else {
+            throw DriveError("未能确认网盘已经挂载。")
+        }
+        if config.access == .readOnly && actual == .readWrite {
+            do { try eject(config) } catch {
+                throw DriveError("只读限制未生效，当前卷仍可写。请关闭使用中的文件并推出网盘。")
+            }
+            throw DriveError("系统未应用只读限制，已推出网盘。")
+        }
     }
 
     static func eject(_ settings: DriveSettings) throws {
         let config = try settings.validated()
-        guard try state(for: config) == .mounted else { throw DriveError("没有找到本应用挂载的网盘。") }
+        guard try state(for: config).isMounted else { throw DriveError("没有找到本应用挂载的网盘。") }
         try run(["/sbin/umount", config.mountPoint.path], input: nil)
     }
 
