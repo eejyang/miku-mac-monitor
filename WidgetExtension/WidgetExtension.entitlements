@@ -3,5 +3,5 @@
 <plist version="1.0"><dict>
     <key>com.apple.security.app-sandbox</key><true/>
     <key>com.apple.security.application-groups</key>
-    <array><string>group.local.mikutools.monitor</string></array>
+    <array><string>25X5LNW6BS.local.mikutools.monitor</string></array>
 </dict></plist>

@@ -1,7 +1,7 @@
 import Foundation
 import WidgetKit
 
-// The main actor owns the sampler lifecycle. Sampling and widget actions use the serial queue.
+// The main actor owns the sampler lifecycle. Sampling uses the serial queue.
 final class SystemMonitor: @unchecked Sendable {
     private let queue = DispatchQueue(label: "MikuTools.monitor", qos: .utility)
     private let cpuReader = CPUReader()
@@ -13,10 +13,8 @@ final class SystemMonitor: @unchecked Sendable {
     private var lastCPUTemperatureRead: TimeInterval = -.infinity
     private var disk: Double?
     private var lastDiskRead: TimeInterval = -.infinity
-    private let controls = MonitorControls()
-    private var controlState: MonitorControlState?
-    private var lastControlRead: TimeInterval = -.infinity
-    private var ticks = 0
+    private var samplesUntilRefresh = 0
+    private var preferences = SharedMonitorStore.readPreferences()
     private let reloadWidget: () -> Void
 
     init(reloadWidget: @escaping () -> Void = {
@@ -50,22 +48,24 @@ final class SystemMonitor: @unchecked Sendable {
         queue.async { self.reloadWidget() }
     }
 
-    func setControl(_ control: MonitorControl, enabled: Bool) async {
-        await withCheckedContinuation { continuation in
-            queue.async {
-                self.controls.set(control, enabled: enabled)
-                self.sample(afterControlChange: true)
-                continuation.resume()
-            }
+    func updatePreferences(_ preferences: WidgetPreferences) {
+        queue.async {
+            self.preferences = preferences
+            SharedMonitorStore.savePreferences(preferences)
+            self.reloadWidget()
+            self.samplesUntilRefresh = preferences.refreshInterval - 1
         }
     }
 
-    private func sample(afterControlChange: Bool = false) {
+    private func sample() {
         let cpu = cpuReader.read()
         let memory = MemoryReader.read()
         let rates = networkReader.read()
         let now = ProcessInfo.processInfo.systemUptime
-        if now - lastCPUTemperatureRead >= 5 {
+        if !preferences.usesTemperature {
+            cpuTemperature = nil
+            lastCPUTemperatureRead = -.infinity
+        } else if now - lastCPUTemperatureRead >= 5 {
             cpuTemperature = cpuTemperatureReader?.read()
             lastCPUTemperatureRead = now
         }
@@ -73,18 +73,16 @@ final class SystemMonitor: @unchecked Sendable {
             disk = DiskReader.read()
             lastDiskRead = now
         }
-        if afterControlChange || now - lastControlRead >= 5 {
-            controlState = controls.read()
-            lastControlRead = now
-        }
         SharedMonitorStore.save(MonitorSnapshot(date: Date(), cpu: cpu, cpuTemperature: cpuTemperature,
                                               memory: memory, disk: disk, download: rates?.download,
-                                              upload: rates?.upload, controls: controlState))
+                                              upload: rates?.upload))
         // The same serial timer writes the latest sample before requesting a reload.
         // Calls are requests only; WidgetKit can throttle their actual rendering.
-        if afterControlChange || ticks % 2 == 0 {
+        if samplesUntilRefresh == 0 {
             reloadWidget()
+            samplesUntilRefresh = preferences.refreshInterval - 1
+        } else {
+            samplesUntilRefresh -= 1
         }
-        if !afterControlChange { ticks += 1 }
     }
 }

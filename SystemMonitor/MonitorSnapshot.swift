@@ -1,10 +1,5 @@
 import Foundation
-
-struct MonitorControlState: Codable, Equatable {
-    let naturalScrolling: Bool?
-    let frpcRunning: Bool?
-    let error: String?
-}
+import Security
 
 struct MonitorSnapshot: Codable, Equatable {
     let date: Date
@@ -14,16 +9,14 @@ struct MonitorSnapshot: Codable, Equatable {
     let disk: Double?
     let download: Double?
     let upload: Double?
-    let controls: MonitorControlState?
 
     static var placeholder: MonitorSnapshot {
         MonitorSnapshot(date: Date(), cpu: 0.12, cpuTemperature: 47, memory: 0.63, disk: 0.71,
-                        download: 32_600_000, upload: 4_210_000,
-                        controls: MonitorControlState(naturalScrolling: true, frpcRunning: false, error: nil))
+                        download: 32_600_000, upload: 4_210_000)
     }
 
     static let unavailable = MonitorSnapshot(date: .distantPast, cpu: nil, cpuTemperature: nil, memory: nil,
-                                              disk: nil, download: nil, upload: nil, controls: nil)
+                                              disk: nil, download: nil, upload: nil)
 
     static func formattedRate(_ bytesPerSecond: Double?) -> String {
         guard let bytesPerSecond, bytesPerSecond.isFinite else { return "--" }
@@ -40,10 +33,34 @@ struct MonitorSnapshot: Codable, Equatable {
 }
 
 enum SharedMonitorStore {
-    static let appGroupIdentifier = "group.local.mikutools.monitor"
+    private static let fallbackAppGroupIdentifier = "25X5LNW6BS.local.mikutools.monitor"
+    static let appGroupIdentifier: String = {
+        if let task = SecTaskCreateFromSelf(nil),
+           let groups = SecTaskCopyValueForEntitlement(
+               task,
+               "com.apple.security.application-groups" as CFString,
+               nil
+           ) as? [String],
+           let first = groups.first(where: { !$0.isEmpty }) {
+            return first
+        }
+        return fallbackAppGroupIdentifier
+    }()
     static let widgetKind = "MacToolsSystemMonitor"
     private static let snapshotKey = "latestMonitorSnapshot"
+    private static let preferencesKey = "widgetPreferences"
     private static let defaults = UserDefaults(suiteName: appGroupIdentifier)
+
+    static func readPreferences() -> WidgetPreferences {
+        WidgetPreferences.decode(defaults?.data(forKey: preferencesKey))
+    }
+
+    static func savePreferences(_ preferences: WidgetPreferences) {
+        guard let data = try? PropertyListEncoder().encode(preferences) else { return }
+        defaults?.set(data, forKey: preferencesKey)
+        // Make the new layout available to the extension before requesting its timeline.
+        defaults?.synchronize()
+    }
 
     static func read() -> MonitorSnapshot? {
         guard let data = defaults?.data(forKey: snapshotKey) else { return nil }
@@ -57,7 +74,7 @@ enum SharedMonitorStore {
     }
 
     static func flush() {
-        // Only flush explicitly at shutdown to retain the final sample on exit.
+        // Retain the final sample on exit.
         defaults?.synchronize()
     }
 }
