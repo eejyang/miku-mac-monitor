@@ -28,7 +28,9 @@ final class FinderSync: FIFinderSync {
                 let contentType = UTType(filenameExtension: type.rawValue) ?? .data
                 icons[type.rawValue] = Self.menuIcon(workspace.icon(for: contentType))
             }
-            icons["new-file"] = Self.menuIcon(workspace.icon(for: .folder))
+            let newFileIcon = Bundle.main.url(forResource: "new-file2", withExtension: "svg")
+                .flatMap { NSImage(contentsOf: $0) }
+            icons["new-file"] = Self.menuIcon(newFileIcon ?? workspace.icon(for: .folder))
             DispatchQueue.main.async { [weak self] in
                 self?.icons = icons
                 self?.iconsLoaded = true

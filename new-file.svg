@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <clipPath id="nf-macos-sq"><path d="M13 3H19C27.4 3 29 4.6 29 13V19C29 27.4 27.4 29 19 29H13C4.6 29 3 27.4 3 19V13C3 4.6 4.6 3 13 3Z"/></clipPath>
+    <clipPath id="nf-macos-doc"><path d="M11.2 7H16.5L21.5 12V21.3C21.5 22.515 20.515 23.5 19.3 23.5H11.2C9.98497 23.5 9 22.515 9 21.3V9.2C9 7.98497 9.98497 7 11.2 7Z"/></clipPath>
+    <linearGradient id="nf-macos-bg" x1="4" y1="3" x2="28" y2="29" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#283040"/><stop offset="55%" stop-color="#181D27"/><stop offset="100%" stop-color="#10131A"/>
+    </linearGradient>
+    <radialGradient id="nf-macos-aur" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(22.5 22.5) scale(13)">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.40"/><stop offset="55%" stop-color="#6366F1" stop-opacity="0.18"/><stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="nf-macos-sh" x1="4" y1="3" x2="18" y2="17" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.18"/><stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="nf-macos-rim" x1="4" y1="3" x2="28" y2="29" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.38"/><stop offset="50%" stop-color="#94A3B8" stop-opacity="0.16"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0.36"/>
+    </linearGradient>
+    <linearGradient id="nf-macos-dbody" x1="9" y1="7" x2="21.5" y2="23.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/><stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="nf-macos-flap" x1="19.5" y1="9.2" x2="16.5" y2="12" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+    <radialGradient id="nf-macos-halo" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(21.2 21.4) scale(5.8)">
+      <stop offset="55%" stop-color="#090D14" stop-opacity="0.52"/><stop offset="100%" stop-color="#090D14" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="nf-macos-bdg" x1="17" y1="17" x2="25.5" y2="25.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/><stop offset="52%" stop-color="#6366F1"/><stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#nf-macos-sq)">
+    <path d="M13 3H19C27.4 3 29 4.6 29 13V19C29 27.4 27.4 29 19 29H13C4.6 29 3 27.4 3 19V13C3 4.6 4.6 3 13 3Z" fill="url(#nf-macos-bg)"/>
+    <circle cx="22.5" cy="22.5" r="13" fill="url(#nf-macos-aur)"/>
+    <path d="M13 3H19C27.4 3 29 4.6 29 13V19C29 27.4 27.4 29 19 29H13C4.6 29 3 27.4 3 19V13C3 4.6 4.6 3 13 3Z" fill="url(#nf-macos-sh)"/>
+  </g>
+  <path d="M13 3.5H19C26.9 3.5 28.5 5.1 28.5 13V19C28.5 26.9 26.9 28.5 19 28.5H13C5.1 28.5 3.5 26.9 3.5 19V13C3.5 5.1 5.1 3.5 13 3.5Z" stroke="url(#nf-macos-rim)" stroke-width="1"/>
+  <g clip-path="url(#nf-macos-doc)">
+    <path d="M11.2 7H16.5L21.5 12V21.3C21.5 22.515 20.515 23.5 19.3 23.5H11.2C9.98497 23.5 9 22.515 9 21.3V9.2C9 7.98497 9.98497 7 11.2 7Z" fill="url(#nf-macos-dbody)"/>
+    <path d="M16.5 7V11.1C16.5 11.9837 17.2163 12.7 18.1 12.7H21.5V12L16.5 7Z" fill="#0F172A" fill-opacity="0.18"/>
+    <path d="M16.5 7V10.4C16.5 11.2837 17.2163 12 18.1 12H21.5L16.5 7Z" fill="url(#nf-macos-flap)"/>
+    <path d="M11.5 14.5H16.2M11.5 17.5H14.6" stroke="#6366F1" stroke-opacity="0.48" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+  <circle cx="21.2" cy="21.4" r="5.8" fill="url(#nf-macos-halo)"/>
+  <circle cx="21.2" cy="21.2" r="4.7" fill="url(#nf-macos-bdg)"/>
+  <circle cx="21.2" cy="21.2" r="4.35" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="0.7"/>
+  <path d="M19.1 21.2H23.3M21.2 19.1V23.3" stroke="#FFFFFF" stroke-width="2.05" stroke-linecap="round"/>
+</svg>

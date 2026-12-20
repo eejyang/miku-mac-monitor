@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <clipPath id="nf-macos-doc"><path d="M10.5 6H17.8L23.8 12V24.2C23.8 25.7464 22.5464 27 21 27H10.5C8.9536 27 7.7 25.7464 7.7 24.2V8.8C7.7 7.2536 8.9536 6 10.5 6Z"/></clipPath>
+    <linearGradient id="nf-macos-back" x1="4" y1="3.5" x2="19" y2="23" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/><stop offset="55%" stop-color="#6366F1"/><stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="nf-macos-gl" x1="7.7" y1="6" x2="23.8" y2="27" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.91"/><stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.85"/>
+    </linearGradient>
+    <radialGradient id="nf-macos-ref" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(11 13) scale(9)">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.30"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="nf-macos-flap" x1="21.2" y1="9" x2="17.8" y2="12" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+    <radialGradient id="nf-macos-halo" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(23.2 23.6) scale(6.4)">
+      <stop offset="45%" stop-color="#0F172A" stop-opacity="0.34"/><stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="nf-macos-bdg" x1="18.5" y1="18.5" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/><stop offset="50%" stop-color="#6366F1"/><stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+  </defs>
+  <rect x="4.2" y="3.2" width="15" height="20" rx="3.2" transform="rotate(-5 4.2 3.2)" fill="url(#nf-macos-back)"/>
+  <g clip-path="url(#nf-macos-doc)">
+    <path d="M10.5 6H17.8L23.8 12V24.2C23.8 25.7464 22.5464 27 21 27H10.5C8.9536 27 7.7 25.7464 7.7 24.2V8.8C7.7 7.2536 8.9536 6 10.5 6Z" fill="url(#nf-macos-gl)"/>
+    <circle cx="11" cy="13" r="9" fill="url(#nf-macos-ref)"/>
+    <path d="M17.8 6V11C17.8 11.9941 18.6059 12.8 19.6 12.8H23.8V12L17.8 6Z" fill="#0F172A" fill-opacity="0.16"/>
+    <path d="M17.8 6V10.2C17.8 11.1941 18.6059 12 19.6 12H23.8L17.8 6Z" fill="url(#nf-macos-flap)"/>
+    <path d="M11 15.5H16.8M11 18.8H14.8" stroke="#6366F1" stroke-opacity="0.48" stroke-width="1.65" stroke-linecap="round"/>
+  </g>
+  <path d="M10.5 6H17.8L23.8 12V24.2C23.8 25.7464 22.5464 27 21 27H10.5C8.9536 27 7.7 25.7464 7.7 24.2V8.8C7.7 7.2536 8.9536 6 10.5 6Z" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="1" stroke-linejoin="round"/>
+  <circle cx="23.2" cy="23.6" r="6.4" fill="url(#nf-macos-halo)"/>
+  <circle cx="23.2" cy="23.2" r="5.3" fill="url(#nf-macos-bdg)"/>
+  <circle cx="23.2" cy="23.2" r="4.85" stroke="#FFFFFF" stroke-opacity="0.52" stroke-width="0.8"/>
+  <path d="M20.8 23.2H25.6M23.2 20.8V25.6" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round"/>
+</svg>
