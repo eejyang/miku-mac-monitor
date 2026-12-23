@@ -68,8 +68,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.center()
             settingsWindow = window
         }
-        NSApp.activate()
-        settingsWindow?.makeKeyAndOrderFront(nil)
+        if NSApp.isHidden { NSApp.unhide(nil) }
+        if let window = settingsWindow {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -92,6 +96,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                   components.scheme == "mac-tools" else { continue }
             if components.host == "refresh-monitor" {
                 monitor.requestWidgetRefresh()
+                SettingsView.selectWidgetPane()
+                // Widget URLs can arrive before AppKit finishes launching.
+                DispatchQueue.main.async { self.showSettings() }
                 continue
             }
             if components.host == "new-file" {

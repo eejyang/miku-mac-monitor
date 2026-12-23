@@ -24,6 +24,14 @@ final class FinderSync: FIFinderSync {
                 guard let appURL = workspace.urlForApplication(withBundleIdentifier: opener.bundleID) else { continue }
                 icons[opener.rawValue] = Self.menuIcon(Self.applicationIcon(at: appURL))
             }
+            if let copyPathIcon = Bundle.main.url(forResource: FinderCopyPath.iconResource, withExtension: "svg")
+                .flatMap({ NSImage(contentsOf: $0) }) {
+                icons[FinderCopyPath.key] = Self.menuIcon(copyPathIcon)
+            } else if let symbol = NSImage(systemSymbolName: FinderCopyPath.symbol, accessibilityDescription: FinderCopyPath.title) {
+                let icon = Self.menuIcon(symbol)
+                icon.isTemplate = true
+                icons[FinderCopyPath.key] = icon
+            }
             for type in NewFileType.allCases {
                 let contentType = UTType(filenameExtension: type.rawValue) ?? .data
                 icons[type.rawValue] = Self.menuIcon(workspace.icon(for: contentType))
@@ -105,6 +113,9 @@ final class FinderSync: FIFinderSync {
             item.isEnabled = !iconsLoaded || item.image != nil
             menu.addItem(item)
         }
+        if !preferences.hidden.contains(FinderCopyPath.key) {
+            menu.addItem(makeItem(FinderCopyPath.title, key: FinderCopyPath.key, action: #selector(copyPath(_:))))
+        }
         if menuURLs.count == 1, !preferences.fileTypes.isEmpty {
             let parent = NSMenuItem(title: "新建文件", action: nil, keyEquivalent: "")
             parent.image = icons["new-file"]
@@ -153,6 +164,15 @@ final class FinderSync: FIFinderSync {
     @objc private func newExcel(_ sender: NSMenuItem) { create(.xlsx) }
     @objc private func newPresentation(_ sender: NSMenuItem) { create(.pptx) }
     @objc private func newPDF(_ sender: NSMenuItem) { create(.pdf) }
+
+    @objc private func copyPath(_ sender: NSMenuItem) {
+        // Keep the targets of the original right-click, including a folder's background.
+        let paths = menuURLs.map(\.path).joined(separator: "\n")
+        guard !paths.isEmpty else { return }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        if !pasteboard.setString(paths, forType: .string) { NSSound.beep() }
+    }
 
     private func open(_ opener: FinderOpener) {
         guard let request = opener.request(for: actionURLs()) else { return }

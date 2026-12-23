@@ -34,6 +34,13 @@ enum FinderOpener: String, CaseIterable {
     }
 }
 
+enum FinderCopyPath {
+    static let key = "copy-path"
+    static let title = "复制路径"
+    static let iconResource = "copy-path"
+    static let symbol = "doc.on.doc"
+}
+
 enum NewFileType: String, CaseIterable, Codable {
     case docx, xlsx, pptx, pdf
 

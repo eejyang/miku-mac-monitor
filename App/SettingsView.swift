@@ -7,7 +7,12 @@ struct SettingsView: View {
     let monitor: SystemMonitor
 
     private enum Pane: String { case drive, widget, finder }
-    @AppStorage("settingsPane") private var pane = Pane.drive
+    private static let paneKey = "settingsPane"
+    @AppStorage(paneKey) private var pane = Pane.drive
+
+    static func selectWidgetPane() {
+        UserDefaults.standard.set(Pane.widget.rawValue, forKey: paneKey)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -55,7 +60,7 @@ private struct FinderSettingsView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("打开方式").font(.headline)
+                    Text("常用操作").font(.headline)
                     Spacer()
                     Button("恢复默认") { preferences = FinderMenuPreferences() }
                         .disabled(preferences.hidden.isEmpty)
@@ -65,6 +70,8 @@ private struct FinderSettingsView: View {
                         if opener != FinderOpener.allCases.first { Divider() }
                         row(opener.title, key: opener.rawValue, detail: icons[opener.rawValue] == nil ? "未安装" : "")
                     }
+                    Divider()
+                    row(FinderCopyPath.title, key: FinderCopyPath.key, detail: "多选时每行一个路径")
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -97,6 +104,9 @@ private struct FinderSettingsView: View {
                 images[opener.rawValue] = workspace.icon(forFile: url.path)
             }
         }
+        images[FinderCopyPath.key] = Bundle.main.url(forResource: FinderCopyPath.iconResource, withExtension: "svg")
+            .flatMap { NSImage(contentsOf: $0) }
+            ?? NSImage(systemSymbolName: FinderCopyPath.symbol, accessibilityDescription: FinderCopyPath.title)
         for type in NewFileType.allCases {
             images[type.rawValue] = workspace.icon(for: UTType(filenameExtension: type.rawValue) ?? .data)
         }
